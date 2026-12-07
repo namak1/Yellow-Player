@@ -2,7 +2,10 @@
 const MEDIA_CHUNK=1024*1024,MEDIA_AHEAD=32,MEDIA_LIMIT=72;
 const mediaPending=new Map(),mediaGeneration=new Map(),mediaPrefetch=new Map(),mediaCacheErrors=new Set();
 async function mediaChunk(cache,session,source,index,total){
- const key=new URL(`./__media_chunk__/${session}/${index}`,self.registration.scope).href;
+ const scope = new URL(self.registration.scope);
+ // Cache Storage accepts HTTP(S) request keys. This key is never fetched.
+ const cacheBase = scope.protocol === 'yellowplayer:' ? 'https://yellow-player.invalid/' : scope.href;
+ const key=new URL(`./__media_chunk__/${session}/${index}`,cacheBase).href;
  const hit=await cache.match(key);if(hit)return new Uint8Array(await hit.arrayBuffer());
  const pendingKey=session+':'+index;if(mediaPending.has(pendingKey))return mediaPending.get(pendingKey);
  const task=(async()=>{
