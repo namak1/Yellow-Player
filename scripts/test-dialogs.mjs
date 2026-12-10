@@ -30,5 +30,74 @@ try{
  await page.getByRole('button',{name:'Close dialog',exact:true}).click();
  await page.setViewportSize({width:1400,height:1000});await page.getByRole('button',{name:'Fullscreen',exact:true}).click();await page.keyboard.press('F5');await dialog.waitFor();edge=await dialog.boundingBox();assert.ok(edge.x>=0&&edge.y>=0&&edge.x+edge.width<=1401&&edge.y+edge.height<=1001);
  await mkdir('artifacts',{recursive:true});await page.screenshot({path:'artifacts/movable-preferences.png'});
+ await page.evaluate(async () => { if (document.fullscreenElement) await document.exitFullscreen(); });
+ await page.getByRole('button',{name:'Close dialog',exact:true}).click();
+ await testSubtitleOpening(page);
  assert.deepEqual(errors,[]);console.log('PASS: Preferences and Subtitle Browser drag, persisted independent positions, controls, keyboard move, centering, edge bounds, resize and fullscreen');
 }finally{await browser?.close();server.kill();}
+
+
+async function testSubtitleOpening(page) {
+ const video = page.locator('video');
+ await page.locator('#yellow-player-media-input').setInputFiles('tests/fixtures/embedded.mkv');
+ await page.waitForFunction(() => document.querySelector('video').readyState >= 2);
+ const seek = async time => {
+  await video.evaluate((element, time) => { element.pause(); element.currentTime = time; }, time);
+  await page.waitForFunction(() => !document.querySelector('video').seeking);
+ };
+ const timestamp = ms => `00:00:${String(Math.floor(ms / 1000)).padStart(2, '0')},${String(ms % 1000).padStart(3, '0')}`;
+ const srt = Array.from({length: 650}, (_, index) => {
+  const start = index * 4;
+  return `${index + 1}\n${timestamp(start)} --> ${timestamp(start + 2)}\nTest cue ${index + 1}`;
+ }).join('\n\n');
+ await page.locator('input[type=file]').nth(1).setInputFiles({
+  name: 'long-track.srt', mimeType: 'application/x-subrip', buffer: Buffer.from(srt),
+ });
+ await page.getByText('1 subtitle track loaded', {exact: true}).waitFor();
+ await page.keyboard.press('.'); // Delay subtitles by 500 ms.
+
+ const dialog = page.getByRole('dialog', {name: 'cues', exact: true});
+ const openFromMenu = async () => {
+  await page.getByRole('button', {name: 'Yellow Player menu', exact: true}).click();
+  await page.getByRole('menuitem', {name: 'Subtitles', exact: true}).hover();
+  await page.getByRole('menuitem', {name: 'Subtitle browser / editor…', exact: true}).click();
+ };
+ const selected = dialog.locator('tr[aria-selected="true"]');
+ const assertSelected = async number => {
+  const row = selected.filter({hasText: `Test cue ${number}`});
+  await row.waitFor();
+  assert.equal(await row.locator('td').first().textContent(), String(number));
+  assert.ok(await row.evaluate(element => {
+   const row = element.getBoundingClientRect();
+   const table = element.closest('.cue-table');
+   const header = table.querySelector('thead').getBoundingClientRect();
+   return row.top >= header.bottom - 1 && row.bottom <= table.getBoundingClientRect().bottom + 1;
+  }), `Cue ${number} should be visible inside the table`);
+ };
+ const close = () => dialog.getByRole('button', {name: 'Close dialog', exact: true}).click();
+
+ await seek(3.001);
+ await openFromMenu();
+ await assertSelected(626);
+ assert.equal(await video.evaluate(element => element.currentTime), 3.001);
+ await seek(0.901);
+ await assertSelected(626);
+ await dialog.getByRole('button', {name: 'Previous lines', exact: true}).click();
+ assert.equal(await dialog.locator('tbody tr').count(), 500);
+ await dialog.getByRole('button', {name: 'Next lines', exact: true}).click();
+ assert.equal(await dialog.locator('tbody tr').count(), 150);
+ await dialog.getByRole('textbox', {name: 'Search subtitle text', exact: true}).fill('Test cue 649');
+ assert.equal(await dialog.locator('tbody tr').count(), 1);
+ await close();
+
+ await page.getByRole('button', {name: 'Subtitle browser', exact: true}).click();
+ await assertSelected(101);
+ await close();
+
+ await seek(3.003);
+ await page.getByRole('button', {name: 'Subtitle controls', exact: true}).click();
+ await page.getByRole('button', {name: 'Browse subtitle lines', exact: true}).click();
+ await assertSelected(627);
+ await close();
+ console.log('PASS: Subtitle editor opens at playback in all three entry points, including a delayed track, a gap, and cues past 500');
+}
