@@ -154,30 +154,30 @@ async function testVolumeBoost(page) {
  await open('tests/fixtures/audio-tracks.m4a');
  await page.waitForFunction(() => document.querySelector('video').readyState >= 2);
  await volume.press('End');
- await waitForGain(3);
- assert.equal(await volume.getAttribute('aria-valuetext'), '300%');
+ await waitForGain(10);
+ assert.equal(await volume.getAttribute('aria-valuetext'), '1000%');
  assert.equal(await page.locator('video').evaluate(video => video.volume), 1);
 
  await stage.click({position:{x:10,y:10}});
  await page.keyboard.press('ArrowDown');
- await waitForGain(2.95);
+ await waitForGain(9.95);
  await page.getByRole('button',{name:'Yellow Player menu',exact:true}).click();
  await page.getByRole('menuitem',{name:'Audio',exact:true}).hover();
  await page.getByRole('menuitem',{name:/^Volume up/}).click();
- await waitForGain(3);
+ await waitForGain(10);
  await stage.dispatchEvent('wheel', {deltaY:100});
- await waitForGain(2.95);
+ await waitForGain(9.95);
  await stage.dispatchEvent('wheel', {deltaY:-100});
- await waitForGain(3);
+ await waitForGain(10);
  const mute = page.getByRole('button',{name:'Mute',exact:true});
  await mute.click();
  await waitForGain(0);
  await mute.click();
- await waitForGain(3);
+ await waitForGain(10);
 
  await open('tests/fixtures/audio-ac3.mkv');
  await page.getByText('Software audio decoder active · AC3', {exact:true}).waitFor();
- await waitForGain(3);
+ await waitForGain(10);
  await page.evaluate(() => {
   const prefs = JSON.parse(localStorage.getItem('yellow-settings'));
   localStorage.setItem('yellow-settings', JSON.stringify({...prefs, volume: 0.4}));
@@ -188,6 +188,6 @@ async function testVolumeBoost(page) {
  await page.waitForFunction(() => document.querySelector('video').readyState >= 2);
  assert.equal(await page.locator('video').evaluate(video => video.volume), 1);
  await volume.press('End');
- await waitForGain(3);
- console.log('PASS: volume reaches 300% with the slider, shortcuts, menu, wheel, and software-decoded audio');
+ await waitForGain(10);
+ console.log('PASS: volume reaches 1000% with the slider, shortcuts, menu, wheel, and software-decoded audio');
 }

@@ -70,4 +70,4 @@ html,body,.desktop-player,.desktop-player .workspace,.desktop-player main,.deskt
 
 .recent-menu .menu-column{width:min(520px,calc(100vw - 16px));min-width:0}.recent-menu .menu-column>button>span:nth-child(2){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.recent-menu .menu-column kbd{display:none}
 
-.volume-percent{min-width:28px;text-align:right;font-size:10px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.volume-percent{min-width:34px;text-align:right;font-size:10px;font-variant-numeric:tabular-nums;white-space:nowrap}

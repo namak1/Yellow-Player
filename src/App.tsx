@@ -25,7 +25,7 @@ import {useEffect,useRef,useState,useMemo,type CSSProperties} from 'react';
 import {Play,Pause,Square,SkipBack,SkipForward,ChevronsLeft,ChevronsRight,Clock3,Volume2,VolumeX,Maximize,FolderOpen,Plus,Subtitles,Settings2,ListVideo,Film,X,ChevronRight,Music2,Monitor,Keyboard,Bookmark,Camera,Scissors,Repeat,Repeat1,Shuffle,Search,ArrowUp,ArrowDown,Trash2,Globe,Sun,Moon,PanelRightClose} from 'lucide-react';
 import{decodeSubtitleText,parseSubtitles,activeCues,formatTime,mediaKey,type SubtitleTrack}from'./subtitles';import{BrowserEngine,Equalizer,bands}from'./engine';import{loadSettings,read,write}from'./storage';
 type Item={id:string;name:string;url:string;size:number;local:boolean;file?:File;handle?:RecentFileHandle};type Mark={time:number;label:string};
-const maxVolume = 3;
+const maxVolume = 10;
 const clampVolume = (volume: number) => Math.max(0, Math.min(maxVolume, volume));
 const defaults={font:'Arial',size:32,bold:true,italic:false,color:'#ffffff',outline:2,outlineColor:'#000000',shadow:3,background:0,opacity:100,bottom:8,align:'center',speed:1,theme:'dark',syncStep:500,subtitleDirection:'auto'};
 export default function App(){
