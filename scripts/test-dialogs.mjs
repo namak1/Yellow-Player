@@ -146,6 +146,7 @@ async function testVolumeBoost(page) {
  });
  await page.goto('http://127.0.0.1:4173/');
  const volume = page.getByRole('slider', {name:'Volume',exact:true});
+ assert.equal(await volume.getAttribute('aria-valuetext'), '100%');
  const waitForGain = target => page.waitForFunction(target =>
   window.lastOutputGain?.target === target && window.lastOutputGain.state === 'running', target);
  const stage = page.locator('.stage');
@@ -153,36 +154,40 @@ async function testVolumeBoost(page) {
  await open('tests/fixtures/audio-tracks.m4a');
  await page.waitForFunction(() => document.querySelector('video').readyState >= 2);
  await volume.press('End');
- await waitForGain(1.2);
- assert.equal(await volume.getAttribute('aria-valuetext'), '120%');
+ await waitForGain(3);
+ assert.equal(await volume.getAttribute('aria-valuetext'), '300%');
  assert.equal(await page.locator('video').evaluate(video => video.volume), 1);
 
  await stage.click({position:{x:10,y:10}});
  await page.keyboard.press('ArrowDown');
- await waitForGain(1.15);
+ await waitForGain(2.95);
  await page.getByRole('button',{name:'Yellow Player menu',exact:true}).click();
  await page.getByRole('menuitem',{name:'Audio',exact:true}).hover();
  await page.getByRole('menuitem',{name:/^Volume up/}).click();
- await waitForGain(1.2);
+ await waitForGain(3);
  await stage.dispatchEvent('wheel', {deltaY:100});
- await waitForGain(1.15);
+ await waitForGain(2.95);
  await stage.dispatchEvent('wheel', {deltaY:-100});
- await waitForGain(1.2);
+ await waitForGain(3);
  const mute = page.getByRole('button',{name:'Mute',exact:true});
  await mute.click();
  await waitForGain(0);
  await mute.click();
- await waitForGain(1.2);
+ await waitForGain(3);
 
  await open('tests/fixtures/audio-ac3.mkv');
  await page.getByText('Software audio decoder active · AC3', {exact:true}).waitFor();
- await waitForGain(1.2);
+ await waitForGain(3);
+ await page.evaluate(() => {
+  const prefs = JSON.parse(localStorage.getItem('yellow-settings'));
+  localStorage.setItem('yellow-settings', JSON.stringify({...prefs, volume: 0.4}));
+ });
  await page.reload();
- assert.equal(await volume.inputValue(), '1.2');
+ assert.equal(await volume.getAttribute('aria-valuetext'), '100%');
  await open('tests/fixtures/audio-tracks.m4a');
  await page.waitForFunction(() => document.querySelector('video').readyState >= 2);
  assert.equal(await page.locator('video').evaluate(video => video.volume), 1);
  await volume.press('End');
- await waitForGain(1.2);
- console.log('PASS: volume reaches 120% with the slider, shortcuts, menu, wheel, and software-decoded audio');
+ await waitForGain(3);
+ console.log('PASS: volume reaches 300% with the slider, shortcuts, menu, wheel, and software-decoded audio');
 }
