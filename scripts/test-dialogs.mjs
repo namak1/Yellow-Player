@@ -33,6 +33,7 @@ try{
  await page.evaluate(async () => { if (document.fullscreenElement) await document.exitFullscreen(); });
  await page.getByRole('button',{name:'Close dialog',exact:true}).click();
  await testSubtitleOpening(page);
+ await testManualSubtitleEncoding(page);
  assert.deepEqual(errors,[]);console.log('PASS: Preferences and Subtitle Browser drag, persisted independent positions, controls, keyboard move, centering, edge bounds, resize and fullscreen');
 }finally{await browser?.close();server.kill();}
 
@@ -100,4 +101,27 @@ async function testSubtitleOpening(page) {
  await assertSelected(627);
  await close();
  console.log('PASS: Subtitle editor opens at playback in all three entry points, including a delayed track, a gap, and cues past 500');
+}
+
+
+async function testManualSubtitleEncoding(page) {
+ const subtitle = Buffer.concat([
+  Buffer.from('1\n00:00:00,000 --> 00:00:04,000\n'),
+  Buffer.from('d3e1c7e320cfe6d3cac7e421', 'hex'),
+ ]);
+ await page.locator('input[type=file]').nth(1).setInputFiles({
+  name: 'legacy-persian.srt', mimeType: 'application/x-subrip', buffer: subtitle,
+ });
+ const active = page.locator('.subtitle-text:not(.secondary)');
+ await active.getByText('سلام دوستان!', {exact: true}).waitFor();
+ const sidebar = page.locator('aside');
+ const encoding = sidebar.getByRole('combobox', {name: 'Subtitle encoding', exact: true});
+ const reload = sidebar.getByRole('button', {name: 'Reload current subtitle', exact: true});
+ await encoding.selectOption('windows-1252');
+ await reload.click();
+ await active.getByText('ÓáÇã ÏæÓÊÇä!', {exact: true}).waitFor();
+ await encoding.selectOption('windows-1256');
+ await reload.click();
+ await active.getByText('سلام دوستان!', {exact: true}).waitFor();
+ console.log('PASS: Subtitles sidebar reloads the selected file using the chosen encoding');
 }

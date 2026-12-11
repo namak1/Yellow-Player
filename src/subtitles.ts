@@ -1,9 +1,24 @@
 export type Cue={start:number;end:number;text:string};
-export type SubtitleTrack={bitmap?:import('./bitmapSubtitles').BitmapCue[];id:string;name:string;cues:Cue[];fallback:boolean;content?:string;sourceKey?:string;isDefault?:boolean};
+export type SubtitleTrack={bitmap?:import('./bitmapSubtitles').BitmapCue[];id:string;name:string;cues:Cue[];fallback:boolean;content?:string;textSource?:File;sourceKey?:string;isDefault?:boolean};
 export function timestamp(value:string):number {
  const parts=value.trim().replace(',','.').split(':').map(Number);
  if(parts.length<2||parts.length>3||parts.some(x=>!Number.isFinite(x)||x<0))return NaN;
  return parts.reduce((s,x)=>s*60+x,0);
+}
+export function decodeSubtitleText(bytes: Uint8Array<ArrayBuffer>, encoding = 'auto'): string {
+ if (encoding !== 'auto') return new TextDecoder(encoding).decode(bytes);
+ if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes);
+ if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes);
+ if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) return new TextDecoder().decode(bytes);
+
+ try {
+  return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+ } catch {
+  // Require a word of Arabic letters to distinguish legacy Arabic text from Western accents.
+  const arabic = new TextDecoder('windows-1256').decode(bytes);
+  const arabicWord = /(?:^|[^\p{L}])(?:(?=\p{L})\p{Script=Arabic}){3,}(?!\p{L})/u;
+  return arabicWord.test(arabic) ? arabic : new TextDecoder('windows-1252').decode(bytes);
+ }
 }
 export function parseSubtitles(input:string,filename:string):Cue[]{
  const text=input.replace(/^\uFEFF/,'').replace(/\r/g,'');const cues:Cue[]=[];
