@@ -34,6 +34,7 @@ try{
  await page.getByRole('button',{name:'Close dialog',exact:true}).click();
  await testSubtitleOpening(page);
  await testManualSubtitleEncoding(page);
+ await testVolumeBoost(await browser.newPage({viewport:{width:1200,height:800}}));
  assert.deepEqual(errors,[]);console.log('PASS: Preferences and Subtitle Browser drag, persisted independent positions, controls, keyboard move, centering, edge bounds, resize and fullscreen');
 }finally{await browser?.close();server.kill();}
 
@@ -124,4 +125,64 @@ async function testManualSubtitleEncoding(page) {
  await reload.click();
  await active.getByText('سلام دوستان!', {exact: true}).waitFor();
  console.log('PASS: Subtitles sidebar reloads the selected file using the chosen encoding');
+}
+
+
+async function testVolumeBoost(page) {
+ await page.addInitScript(() => {
+  const contexts = new WeakMap();
+  const createGain = AudioContext.prototype.createGain;
+  AudioContext.prototype.createGain = function () {
+   const node = createGain.call(this);
+   contexts.set(node.gain, this);
+   return node;
+  };
+  const setTargetAtTime = AudioParam.prototype.setTargetAtTime;
+  AudioParam.prototype.setTargetAtTime = function (target, time, constant) {
+   const context = contexts.get(this);
+   if (context) window.lastOutputGain = {target, state: context.state};
+   return setTargetAtTime.call(this, target, time, constant);
+  };
+ });
+ await page.goto('http://127.0.0.1:4173/');
+ const volume = page.getByRole('slider', {name:'Volume',exact:true});
+ const waitForGain = target => page.waitForFunction(target =>
+  window.lastOutputGain?.target === target && window.lastOutputGain.state === 'running', target);
+ const stage = page.locator('.stage');
+ const open = file => page.locator('#yellow-player-media-input').setInputFiles(file);
+ await open('tests/fixtures/audio-tracks.m4a');
+ await page.waitForFunction(() => document.querySelector('video').readyState >= 2);
+ await volume.press('End');
+ await waitForGain(1.2);
+ assert.equal(await volume.getAttribute('aria-valuetext'), '120%');
+ assert.equal(await page.locator('video').evaluate(video => video.volume), 1);
+
+ await stage.click({position:{x:10,y:10}});
+ await page.keyboard.press('ArrowDown');
+ await waitForGain(1.15);
+ await page.getByRole('button',{name:'Yellow Player menu',exact:true}).click();
+ await page.getByRole('menuitem',{name:'Audio',exact:true}).hover();
+ await page.getByRole('menuitem',{name:/^Volume up/}).click();
+ await waitForGain(1.2);
+ await stage.dispatchEvent('wheel', {deltaY:100});
+ await waitForGain(1.15);
+ await stage.dispatchEvent('wheel', {deltaY:-100});
+ await waitForGain(1.2);
+ const mute = page.getByRole('button',{name:'Mute',exact:true});
+ await mute.click();
+ await waitForGain(0);
+ await mute.click();
+ await waitForGain(1.2);
+
+ await open('tests/fixtures/audio-ac3.mkv');
+ await page.getByText('Software audio decoder active · AC3', {exact:true}).waitFor();
+ await waitForGain(1.2);
+ await page.reload();
+ assert.equal(await volume.inputValue(), '1.2');
+ await open('tests/fixtures/audio-tracks.m4a');
+ await page.waitForFunction(() => document.querySelector('video').readyState >= 2);
+ assert.equal(await page.locator('video').evaluate(video => video.volume), 1);
+ await volume.press('End');
+ await waitForGain(1.2);
+ console.log('PASS: volume reaches 120% with the slider, shortcuts, menu, wheel, and software-decoded audio');
 }
